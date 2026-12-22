@@ -66,8 +66,8 @@ To put a new version online, push it to GitHub, then use Manual Deploy in the Re
 - The sender's browser makes a secret random key for each wish. The key is kept in that browser and stored with the wish, and the server never sends it to anyone.
 - Only that key can remove the wish or undo the removal. So senders can remove their own wishes, from the browser they used, and nobody can remove somebody else's from the page.
 - A removed wish leaves the list at once. The server erases it after about an hour, or later if it is asleep by then.
-- A wish that arrives twice with the same key is saved once.
-- The server checks every wish before saving it. A name or department can have up to 60 characters, a wish 3 to 500.
+- A wish that arrives twice with the same key is saved once. If its sender changed the words in between, the newest words are kept.
+- The server checks every wish before saving it. A name or department can have up to 60 characters, a wish 2 to 500.
 - Names and wishes are shown as plain text, never as HTML.
 - In 10 minutes, one internet address can send 150 wishes and make 100 removals. Each Undo counts as a removal.
 - Search engines are asked not to list the page. Apart from its fonts, which come from Google Fonts, the page loads nothing from other sites.

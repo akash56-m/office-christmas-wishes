@@ -194,10 +194,12 @@ addEventListener('pointermove', e => {
 addEventListener('pointerdown', e => { if (!e.target.closest('input, textarea, label')) burst(e.clientX, e.clientY, 9); }, { passive: true });
 
 /* ---------- Countdown ---------- */
+let today = new Date().toDateString();
 function tick() {
   const now = new Date(), y = now.getFullYear(), late = now.getMonth() === 11 && now.getDate() >= 25;
   $('#count').hidden = late; $('#merry').hidden = !late;
-  if (late) { $('#merry').textContent = now.getDate() === 25 ? 'Merry Christmas! Today is the day.' : 'Merry Christmas and a happy new year.'; return; }
+  if (now.toDateString() !== today) { today = now.toDateString(); cards.clear(); draw(); } // "Sent today" is now yesterday
+  if (late) { $('#merry span').textContent = now.getDate() === 25 ? 'Today is the day.' : 'And a happy new year.'; return; }
   const s = Math.max(0, Math.floor((new Date(y, 11, 25) - now) / 1000));
   for (const [id, v] of [['d', Math.floor(s / 86400)], ['h', Math.floor(s / 3600) % 24], ['m', Math.floor(s / 60) % 60], ['s', s % 60]]) {
     const el = $('#cd-' + id), t = String(v);
@@ -239,9 +241,9 @@ $('#santa').addEventListener('click', () => {
 const MINE = 'my-wishes', PAGE = innerWidth < 640 ? 6 : 12;
 const wishes = new Map(), cards = new Map(), tree = [], hung = document.getElementById('hung');
 const string = $('#cards'), search = $('#search');
-let sending = false, waiting = [], hintTimer, toastTimer, limit = PAGE, mine = {};
 // This browser keeps the key of each wish sent from it. Only that key can remove the wish.
-try { const saved = JSON.parse(localStorage.getItem(MINE)); if (saved && typeof saved === 'object') mine = saved; } catch { /* storage is off, or damaged */ }
+const stored = () => { try { const s = JSON.parse(localStorage.getItem(MINE)); return s && typeof s === 'object' ? s : {}; } catch { return {}; } };
+let sending = false, waiting = [], hintTimer, toastTimer, limit = PAGE, mine = stored();
 
 const say = (text, forMs, quiet) => {
   clearTimeout(hintTimer);
@@ -261,8 +263,8 @@ function hang({ seq, ornament }, fresh) {
   tree.push({ seq, slot, el });
 }
 
-// Accents and capitals do not matter when searching: "zoe" finds "Zo\u00eb".
-const fold = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+// Accents, capitals, invisible marks and the kind of quote do not matter when searching: "zoe" finds "Zo\u00eb".
+const fold = s => s.normalize('NFD').replace(/[\u0300-\u036f\u093c\u200b-\u200d]/g, '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').toLowerCase();
 const isOrnament = v => Object.keys(art.ORNAMENT_NAMES).includes(v);
 const many = n => `${n.toLocaleString()} ${n === 1 ? 'wish' : 'wishes'}`;
 const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -306,7 +308,8 @@ function draw() {
 
   $('#plate').textContent = total ? `${many(total)} so far` : 'Be the first to wish';
   $('#found').setAttribute('aria-live', terms.length ? 'polite' : 'off');
-  $('#found').textContent = !found.length ? '' : terms.length ? `${many(found.length)} for \u201c${typed}\u201d` : `${many(total)}, newest first`;
+  $('#found').classList.toggle('unseen', total > 0 && !found.length); // the message below says it, this is for screen readers
+  $('#found').textContent = !total ? '' : !found.length ? 'No wish found' : terms.length ? `${many(found.length)} for \u201c${typed}\u201d` : `${many(total)}, newest first`;
   $('#more').hidden = found.length <= limit;
   $('#more').textContent = `Show ${Math.min(PAGE, found.length - limit)} more`;
   $('#empty').hidden = found.length > 0;
@@ -314,8 +317,10 @@ function draw() {
   $('#empty-write').hidden = total > 0;
 }
 function put(w, fresh) {
-  if (wishes.has(w.seq)) return false;
   if (!isOrnament(w.ornament)) w.ornament = 'bauble';
+  const was = wishes.get(w.seq);
+  if (was && ['name', 'department', 'wish', 'ornament'].every(k => was[k] === w[k])) return false;
+  if (was) drop(w.seq); // its sender corrected it
   w.who = fold(w.name);
   w.text = fold(`${w.name} ${w.department} ${w.wish}`);
   wishes.set(w.seq, w);
@@ -334,8 +339,10 @@ function sync(all) {
   all.forEach(w => put(w, false));
   draw();
 }
-function arrive(w, own) {
-  if (!put(w, true)) return;
+function arrive(w) {
+  const own = Boolean(mine[w.seq]), plain = own && cards.get(w.seq)?.querySelector('.remove') === null;
+  if (plain) cards.delete(w.seq); // drawn before this page knew whose it was: draw it again, with a Remove button
+  if (!put(w, true) && !plain) return;
   draw();
   if (!own) say(`${w.name} just hung a wish on the tree.`, 8000, true);
 }
@@ -361,9 +368,10 @@ function toast(text, undo) {
   clearTimeout(toastTimer);
   $('#toast-text').textContent = text;
   b.hidden = !undo;
-  b.onclick = async () => { b.hidden = true; try { await undo(); } catch (e) { toast(e.message); } };
+  b.onclick = async () => { b.hidden = true; try { await undo(); } catch (e) { toast(e.message, undo); } };
   box.hidden = false;
-  if (undo) b.focus({ preventScroll: true });
+  // Follow the Remove button that was just pressed, but never pull someone away from what they are typing.
+  if (undo && document.activeElement === document.body) b.focus({ preventScroll: true });
   toastTimer = setTimeout(() => { if (box.contains(document.activeElement)) $('#wall').focus({ preventScroll: true }); box.hidden = true; }, undo ? 12000 : 5000);
 }
 async function removeWish(w, button) {
@@ -376,6 +384,7 @@ async function removeWish(w, button) {
     toast('Your wish was removed.', async () => {
       put(await post('/api/wishes/remove', { key: mine[w.seq], undo: true }), true);
       draw();
+      if (document.activeElement === document.body) cards.get(w.seq)?.querySelector('.remove')?.focus({ preventScroll: true });
       toast('Your wish is back.');
     });
   } catch (e) { button.disabled = false; button.textContent = 'Remove'; toast(e.message); }
@@ -406,12 +415,12 @@ addEventListener('pageshow', e => { if (e.persisted) listen(); });
 /* ---------- The form ---------- */
 const DRAFT = 'wish-draft', LIMIT = 500;
 const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
-let key = newKey(), lastSent = 0;
+let key = newKey(), rev = 0, tried = '', lastSent = 0;
 const values = () => Object.fromEntries(new FormData(form));
 const visible = s => /[\p{L}\p{N}\p{P}\p{S}]/u.test(s);
 const problems = {
   name: v => visible(v.name) ? '' : 'Enter your name so people know whose wish this is.',
-  wish: v => visible(v.wish) && [...v.wish.trim()].length >= 3 ? '' : 'Write your wish. A few words is enough.',
+  wish: v => visible(v.wish) && [...v.wish.trim()].length >= 2 ? '' : 'Write your wish. A few words is enough.',
 };
 function showError(name, text) {
   const note = document.getElementById(`${name}-error`), input = document.getElementById(name);
@@ -429,7 +438,8 @@ function watchWords(el) {
   const b = el.getBoundingClientRect(), n = el.value.length, perLine = b.width / 8.6;
   lookAt(b.x + 14 + (n % perLine) * 8.6, b.y + 24 + Math.floor(n / perLine) * 26);
 }
-const saveDraft = () => { try { sessionStorage.setItem(DRAFT, JSON.stringify(values())); } catch { /* storage is off: the page works without it */ } };
+// After a try without an answer the wish may already be saved, so its key stays with the draft.
+const saveDraft = () => { try { sessionStorage.setItem(DRAFT, JSON.stringify({ ...values(), ...(tried ? { key, rev, tried } : {}) })); } catch { /* storage is off: the page works without it */ } };
 form.addEventListener('input', e => {
   const { name } = e.target;
   measure();
@@ -438,12 +448,18 @@ form.addEventListener('input', e => {
   if (name === 'ornament') { const b = e.target.getBoundingClientRect(); lookAt(b.x + b.width / 2, b.y); chime([84, 88]); }
   saveDraft();
 });
+// "Next" on a phone keyboard is the Enter key, which would send the letter. Go to the next field instead.
+form.addEventListener('keydown', e => {
+  const next = { name: 'department', department: 'wish' }[e.target.name];
+  if (next && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); form.elements[next].focus(); }
+});
 form.addEventListener('focusin', e => { if (typingIn(e.target)) watchWords(e.target); });
 form.addEventListener('focusout', e => { const n = e.target.name; if (problems[n] && e.target.value) showError(n, problems[n](values())); });
 
 try {
   const d = JSON.parse(sessionStorage.getItem(DRAFT) || 'null');
   for (const f of ['name', 'department', 'wish']) if (typeof d?.[f] === 'string' && !form.elements[f].value) form.elements[f].value = d[f];
+  if (/^[0-9a-f]{32}$/.test(d?.key)) { key = d.key; rev = Number(d.rev) || 0; tried = String(d.tried || ''); }
   if (isOrnament(d?.ornament)) document.getElementById(`ornament-${d.ornament}`).checked = true;
 } catch { /* no draft, or a damaged one */ }
 measure();
@@ -459,7 +475,7 @@ async function showIdea() {
 }
 wish.placeholder = nextIdea();
 $('#idea').addEventListener('click', () => {
-  if (wish.value.trim()) { say('Clear your wish first to see an idea.', 5000); wish.focus(); return; }
+  if (wish.value.trim()) { $('#wish-error').textContent = 'Clear your wish first to see an idea.'; wish.focus(); return; }
   wish.value = ''; showIdea(); wish.focus();
 });
 
@@ -467,7 +483,7 @@ const panel = name => { form.hidden = name !== 'form'; $('#thanks').hidden = nam
 // The free server sleeps when nobody is using it and needs up to a minute to wake.
 // Sending again is safe: every attempt carries the same key, so a wish is saved once.
 async function post(url, body, slowNote) {
-  const stopAt = Date.now() + 100000;
+  let stopAt = Date.now() + 100000;
   const slow = setTimeout(() => { if (slowNote) slowNote.textContent = 'The server is waking up. This can take a minute, so please keep this page open.'; }, 5000);
   try {
     for (;;) {
@@ -479,12 +495,16 @@ async function post(url, body, slowNote) {
       } catch { reply = null; } finally { clearTimeout(timer); }
       if (r?.ok && reply) return reply;
       if (reply?.error && ![502, 503, 504].includes(r.status)) throw Object.assign(new Error(reply.error), { field: reply.field });
+      // A locked phone stops this page's clock. Once it is awake, give it another minute.
+      if (Date.now() > stopAt + 2000) stopAt = Date.now() + 60000;
       if (navigator.onLine === false || Date.now() > stopAt - 3000) throw new Error('Check your internet connection, then try again.');
       await wait(2500);
     }
   } finally { clearTimeout(slow); if (slowNote) slowNote.textContent = ''; }
 }
 
+// What is being sent cannot change under way: a late correction would be lost without a word.
+const lock = on => { for (const f of ['name', 'department', 'wish']) form.elements[f].readOnly = on; };
 form.addEventListener('submit', async e => {
   e.preventDefault();
   if (sending) return;
@@ -494,12 +514,18 @@ form.addEventListener('submit', async e => {
   const bad = Object.keys(problems).find(f => problems[f](v));
   if (bad) { document.getElementById(bad).focus(); if (moving()) play($('#reindeer'), 'shake'); return; }
 
+  const letter = { name: v.name, department: v.department, wish: v.wish, ornament: v.ornament }, words = JSON.stringify(letter);
+  // Changed since an earlier try? The higher number tells the server to keep these words.
+  if (tried && tried !== words) rev++;
+  tried = words;
+  saveDraft();
   const send = $('#send');
   sending = true;
+  lock(true);
   send.setAttribute('aria-disabled', 'true');
   send.firstElementChild.textContent = 'Sending';
   let reply;
-  try { reply = await post('/api/wishes', { name: v.name, department: v.department, wish: v.wish, ornament: v.ornament, key }, $('#slow')); } catch (err) {
+  try { reply = await post('/api/wishes', { ...letter, key, rev }, $('#slow')); } catch (err) {
     if (err.field) { showError(err.field, err.message); document.getElementById(err.field)?.focus(); } else $('#form-error').textContent = `Your wish was not sent. ${err.message}`;
     if (moving()) play($('#reindeer'), 'shake');
     finishSending();
@@ -507,26 +533,28 @@ form.addEventListener('submit', async e => {
   }
 
   mine[reply.seq] = key;
-  key = newKey();
+  key = newKey(); rev = 0; tried = '';
   lastSent = reply.seq;
+  mine = { ...stored(), ...mine }; // another tab may have sent a wish too
   try { localStorage.setItem(MINE, JSON.stringify(mine)); sessionStorage.removeItem(DRAFT); } catch { /* storage is off */ }
   const name = reply.name, what = art.ORNAMENT_NAMES[v.ornament].toLowerCase();
   $('#thanks-art').innerHTML = art.ornament(v.ornament);
   $('#thanks-title').textContent = `Thank you, ${name}`;
   $('#thanks-text').textContent = `Your wish is on the list and your ${what} is on the tree.`;
-  try { await deliver(() => panel('thanks')); } catch { panel('thanks'); }
-  arrive(reply, true);
+  let swapped = false;
+  const swap = () => { if (swapped) return; swapped = true; panel('thanks'); wish.value = ''; measure(); lock(false); };
+  try { await deliver(swap); } catch { swap(); }
+  finishSending(); // first what arrived meanwhile, then this wish, so nothing older can cover it
+  arrive(reply);
   shakeGlobe(1.1);
   say(`Your ${what} is on the tree, ${name}.`, 12000);
   $('#thanks-title').focus({ preventScroll: true });
   if (moving()) play($('#reindeer'), 'happy');
   chime([72, 76, 79, 84, 88]);
-  wish.value = '';
-  measure();
-  finishSending();
 });
 function finishSending() {
   sending = false;
+  lock(false);
   $('#send').removeAttribute('aria-disabled');
   $('#send').firstElementChild.textContent = 'Send my wish';
   waiting.splice(0).forEach(f => f());
@@ -540,7 +568,7 @@ $('#again').addEventListener('click', () => {
 });
 $('#see').addEventListener('click', () => {
   search.value = '';
-  limit = PAGE;
+  limit = Math.max(PAGE, [...wishes.keys()].filter(seq => seq >= lastSent).length);
   draw();
   const c = cards.get(lastSent);
   $('#wall').focus({ preventScroll: true });

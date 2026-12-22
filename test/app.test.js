@@ -52,7 +52,7 @@ test('the key that can remove a wish is never shown to anyone', async t => {
 test('bad wishes are refused with the field to fix', async t => {
   const a = await start(t);
   const bad = [[{ name: '  ' }, 'name'], [{ name: '\u200b\u202e' }, 'name'], [{ name: 'x'.repeat(61) }, 'name'], [{ name: { a: 1 } }, 'name'], [{ department: 'x'.repeat(61) }, 'department'],
-    [{ wish: '' }, 'wish'], [{ wish: ' \n ' }, 'wish'], [{ wish: 'x'.repeat(501) }, 'wish'], [{ ornament: 'constructor' }, 'ornament'], [{ ornament: undefined }, 'ornament'], [{ key: 'short' }, undefined]];
+    [{ wish: '' }, 'wish'], [{ wish: ' \n ' }, 'wish'], [{ wish: 'x' }, 'wish'], [{ wish: 'x'.repeat(501) }, 'wish'], [{ ornament: 'constructor' }, 'ornament'], [{ ornament: undefined }, 'ornament'], [{ key: 'short' }, undefined]];
   for (const [over, field] of bad) {
     const r = await a.send('/api/wishes', wish(over));
     assert.equal(r.status, 400, JSON.stringify(over).slice(0, 60));
@@ -63,6 +63,7 @@ test('bad wishes are refused with the field to fix', async t => {
   assert.equal((await raw(a.base, 'POST', '/api/wishes', { 'content-type': 'application/json' }, [1])).status, 400);
   assert.equal((await a.list()).length, 0);
   assert.equal((await a.send('/api/wishes', wish({ name: '👩‍🎄', wish: '🎁🎁🎁', department: '' }))).status, 201);
+  assert.equal((await a.send('/api/wishes', wish({ wish: 'TV' }))).status, 201);
   assert.equal((await a.send('/api/wishes', wish({ name: 'न'.repeat(60), wish: '🎁'.repeat(500) }))).status, 201);
 });
 
@@ -71,6 +72,39 @@ test('sending twice after a lost reply saves the wish once', async t => {
   await Promise.all([a.send('/api/wishes', mine), a.send('/api/wishes', mine)]);
   await a.send('/api/wishes', mine);
   assert.equal((await a.list()).length, 1);
+});
+
+test('words corrected after a lost reply replace the old ones, and a late old copy changes nothing', async t => {
+  const a = await start(t), mine = wish({ wish: 'Shoes, size 6' });
+  const first = await (await a.send('/api/wishes', mine)).json();
+  const second = await (await a.send('/api/wishes', { ...mine, wish: 'Shoes, size 8', rev: 1 })).json();
+  assert.deepEqual(second, { ...first, wish: 'Shoes, size 8' });
+  await a.send('/api/wishes', { ...mine, rev: 0 });
+  assert.deepEqual(await a.list(), [second]);
+  await a.send('/api/wishes/remove', { key: mine.key });
+  const heard = await fetch(a.base + '/api/events'), reader = heard.body.getReader();
+  await reader.read();
+  await a.send('/api/wishes', { ...mine, rev: 0 });
+  await a.send('/api/wishes', wish({ name: 'Next' }));
+  assert.match(new TextDecoder().decode((await reader.read()).value), /"name":"Next"/, 'nobody hears about the removed wish again');
+  assert.deepEqual((await a.list()).map(w => w.name), ['Next']);
+  await reader.cancel();
+});
+
+test('a page that opens while a wish is being saved shows that wish', async t => {
+  const store = openFileStore(fs.mkdtempSync(path.join(os.tmpdir(), 'wishes-'))), list = store.list, pause = ms => new Promise(r => setTimeout(r, ms));
+  store.list = async () => { const w = await list(); await pause(40); return w; };
+  const a = await start(t, { store });
+  for (let i = 0; i < 8; i++) {
+    const sent = a.send('/api/wishes', wish({ name: `Sender ${i}` }));
+    await pause(4 + i * 6);
+    const reader = (await fetch(a.base + '/api/events')).body.getReader(), text = new TextDecoder();
+    let seen = '';
+    for (let next; !seen.includes(`Sender ${i}"`) && (next = await Promise.race([reader.read(), pause(500)]));) seen += text.decode(next.value);
+    assert.ok(seen.includes(`Sender ${i}"`), `page ${i} missed it`);
+    await reader.cancel();
+    await sent;
+  }
 });
 
 test('only the sender can remove a wish, and can bring it back', async t => {
@@ -111,7 +145,7 @@ test('one address that sends too much is stopped, others are not, and the list h
 
 test('a database that is still waking gives a clear, retryable answer', async t => {
   const store = openFileStore(fs.mkdtempSync(path.join(os.tmpdir(), 'wishes-')));
-  store.add = async () => { throw Object.assign(new Error('Connection terminated'), { temporary: true }); };
+  store.add = async () => { throw Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET', temporary: true }); };
   const a = await start(t, { store }), log = console.error;
   console.error = () => {};
   const r = await a.send('/api/wishes', wish());

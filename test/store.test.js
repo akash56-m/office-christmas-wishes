@@ -37,6 +37,17 @@ const suite = (label, make, skip) => test(label, { skip }, async t => {
     assert.equal(new Set(saved.map(w => w.seq)).size, 1);
     assert.equal(await count(), before + 1);
   });
+  await t.test('corrected words replace the old ones, in whatever order they arrive', async () => {
+    const k = key(), a = await s.add(f({ wish: 'size 6' }), k), before = await count();
+    const b = await s.add(f({ wish: 'size 8', department: 'IT', ornament: 'star' }), k, 1);
+    assert.deepEqual(b, { ...a, wish: 'size 8', department: 'IT', ornament: 'star' });
+    assert.deepEqual(await s.add(f({ wish: 'size 6' }), k, 0), b, 'a late old copy changes nothing');
+    assert.deepEqual((await s.list()).at(-1), b);
+    assert.equal(await count(), before);
+    await s.setDeleted(k, true);
+    assert.equal((await s.add(f({ wish: 'size 8' }), k, 1)).gone, true, 'and does not bring back a removed wish');
+    assert.equal(await count(), before - 1);
+  });
   await t.test('many at once are all kept', async () => {
     const before = await count();
     const saved = await Promise.all(Array.from({ length: 60 }, (_, i) => s.add(f({ wish: `wish ${i}` }), key())));
