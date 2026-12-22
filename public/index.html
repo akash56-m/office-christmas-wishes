@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Christmas wishes</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Write what you would love this Christmas, and find out what your colleagues would love.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0a303d">
+<meta property="og:type" content="website">
+<meta property="og:title" content="What would you love this Christmas?">
+<meta property="og:description" content="Write your wish and hang it on our tree. Then look up what your colleagues would love.">
+<!-- share -->
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="art.js">
+</head>
+<body>
+<a class="skip" href="#write">Skip to the wish form</a>
+<canvas id="snow" aria-hidden="true"></canvas>
+
+<header class="bar">
+  <a class="brand" href="/"><span id="badge"></span><b>Christmas wishes</b></a>
+  <div class="tools">
+    <button id="music" type="button" aria-pressed="false"></button>
+    <button id="motion" type="button"></button>
+  </div>
+</header>
+
+<main>
+  <section class="hero" aria-labelledby="title">
+    <div id="stars" aria-hidden="true"></div>
+    <div class="moon" aria-hidden="true"></div>
+    <div id="garland" aria-hidden="true"></div>
+    <div class="wrap intro">
+      <h1 id="title">What would you love this Christmas?</h1>
+      <p>Write down your wish and hang it on our tree. Then look up what your colleagues would love.</p>
+      <div class="go"><a class="cta" href="#write">Write my wish</a><a class="ghost" id="find" href="#wall">Find a wish</a></div>
+      <div class="count" id="count" role="timer" aria-label="Time until Christmas">
+        <div class="unit"><b id="cd-d">0</b><span>days</span></div>
+        <div class="unit"><b id="cd-h">0</b><span>hours</span></div>
+        <div class="unit"><b id="cd-m">0</b><span>min</span></div>
+        <div class="unit"><b id="cd-s">0</b><span>sec</span></div>
+      </div>
+      <p class="merry" id="merry" hidden></p>
+    </div>
+    <button id="santa" type="button" aria-label="Ask Santa to drop a present"></button>
+    <div id="scene"></div>
+  </section>
+
+  <section class="write" id="write" tabindex="-1" aria-label="Write your wish">
+    <svg class="edge" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true"><path fill="#e6f3f6" d="M0 0H1200V16q-46 44 -92 0q-60 62 -120 0q-42 38 -84 0q-55 56 -110 0q-38 34 -76 0q-64 66 -128 0q-48 46 -96 0q-44 40 -88 0q-59 60 -118 0q-40 36 -80 0q-56 54 -112 0q-48 48 -96 0z"/></svg>
+    <div class="wrap split">
+      <div class="post" data-enter>
+        <div id="reindeer" aria-hidden="true"></div>
+        <div class="letter" id="letter">
+          <div class="paper">
+            <form id="form" novalidate>
+              <div id="stamp"></div>
+              <h2>Dear Santa,</h2>
+              <p class="lead">This year, here is what I would love.</p>
+              <noscript><p class="error big">This page needs JavaScript. Turn it on in your browser settings, then reload.</p></noscript>
+
+              <div class="row">
+                <div class="field">
+                  <label for="name">Your name</label>
+                  <input id="name" name="name" autocomplete="name" autocapitalize="words" spellcheck="false" enterkeyhint="next" maxlength="60" required aria-describedby="name-error">
+                  <p class="error" id="name-error"></p>
+                </div>
+                <div class="field">
+                  <label for="department">Department <small>(optional)</small></label>
+                  <input id="department" name="department" autocomplete="off" autocapitalize="words" enterkeyhint="next" maxlength="60" aria-describedby="department-error">
+                  <p class="error" id="department-error"></p>
+                </div>
+              </div>
+
+              <div class="field">
+                <div class="label-row"><label for="wish">Your wish</label><button type="button" class="link" id="idea"></button></div>
+                <textarea id="wish" name="wish" rows="4" maxlength="500" required aria-describedby="wish-help wish-error"></textarea>
+                <p class="help" id="wish-help"><span>Add details that help, such as size, colour or brand.</span> <span id="left">500 left</span></p>
+                <p class="error" id="wish-error"></p>
+              </div>
+
+              <fieldset class="field" aria-describedby="ornament-error">
+                <legend>Pick your ornament for the tree</legend>
+                <div class="picks" id="picks"></div>
+                <p class="error" id="ornament-error"></p>
+              </fieldset>
+
+              <p class="seen" id="seen">Everyone who opens this page can read what you write here.</p>
+              <button class="cta" id="send" type="submit" aria-describedby="seen"><span>Send my wish</span></button>
+              <p class="slow" id="slow" role="status"></p>
+              <p class="error big" id="form-error" role="alert"></p>
+            </form>
+
+            <div id="thanks" class="note" hidden>
+              <div id="thanks-art"></div>
+              <h2 tabindex="-1" id="thanks-title">Your wish is on the tree</h2>
+              <p id="thanks-text"></p>
+              <button class="cta" type="button" id="again"><span>Write another wish</span></button>
+              <button class="link" type="button" id="see">See it on the list</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tree" data-enter>
+        <h2>Our wish tree</h2>
+        <p>Every ornament is a wish from someone here.</p>
+        <button id="globe" type="button" aria-label="Shake the snow globe"><span id="globe-art"></span><canvas id="globe-snow" aria-hidden="true"></canvas></button>
+        <p class="hint" id="live" aria-live="polite">Tap the globe to shake it.</p>
+      </div>
+    </div>
+    <svg class="edge low" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true"><path fill="#e6f3f6" d="M0 60H1200V18C1000 70 820 54 620 32S200-4 0 40z"/></svg>
+  </section>
+
+  <section class="wall" id="wall" tabindex="-1" aria-labelledby="wall-title">
+    <div class="wrap">
+      <div class="wall-head" data-enter>
+        <h2 id="wall-title">Find a wish</h2>
+        <p>Look up a colleague and see what they would love.</p>
+        <form id="finder" role="search">
+          <label for="search">Name, department or wish</label>
+          <div class="search-box"><input id="search" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" maxlength="100"><div id="robin" aria-hidden="true"></div></div>
+        </form>
+      </div>
+      <p class="found" id="found" role="status">Loading wishes</p>
+      <ul class="cards" id="cards"></ul>
+      <button class="ghost dark" id="more" type="button" hidden></button>
+      <div class="empty" id="empty" hidden><div id="empty-art" aria-hidden="true"></div><p id="empty-text"></p><a class="cta" id="empty-write" href="#write">Write my wish</a></div>
+    </div>
+    <svg class="edge low" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true"><path fill="#0f4252" d="M0 60H1200V40C1000-4 780 10 580 32S180 70 0 18z"/></svg>
+  </section>
+
+  <section class="night" aria-label="Good to know">
+    <div class="wrap facts">
+      <div data-enter><span class="charm" data-charm="bauble"></span><h3>Who can see my wish?</h3><p>Everyone who has the link. They see your name, department and wish.</p></div>
+      <div data-enter><span class="charm" data-charm="star"></span><h3>More than one wish?</h3><p>Send as many as you like. Each one adds another ornament to the tree.</p></div>
+      <div data-enter><span class="charm" data-charm="bell"></span><h3>Changed your mind?</h3><p>Open this page in the same browser, find your wish in the list and press Remove.</p></div>
+    </div>
+    <div class="track" aria-hidden="true"><div id="train"></div></div>
+    <footer class="wrap">Merry Christmas from all of us</footer>
+  </section>
+</main>
+<div id="toast" class="toast" role="status" hidden><span id="toast-text"></span><button type="button" id="undo">Undo</button></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
