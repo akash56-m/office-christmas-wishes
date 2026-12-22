@@ -216,7 +216,12 @@ input[aria-invalid=true], textarea[aria-invalid=true] { border-color: var(--erro
 .track { position: relative; margin-top: clamp(50px, 6vw, 84px); padding-bottom: 14px; }
 .track::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 14px; border-top: 5px solid #d9e8ec; background: repeating-linear-gradient(90deg, #7a4a2b 0 16px, transparent 16px 42px); }
 #train { width: clamp(520px, 58vw, 840px); animation: ride 24s linear infinite; will-change: transform; }
-footer { padding-block: 24px; text-align: center; color: var(--ink); font-weight: 700; }
+footer { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px 24px; padding-block: 24px; color: var(--ink); font-weight: 700; }
+footer > :first-child { grid-column: 2; }
+.credit { grid-area: 1 / 1; color: var(--muted); }
+.credit b { position: relative; display: inline-block; margin-left: 2px; color: var(--red-deep); font: 600 20px/1.2 var(--display); }
+/* A small Santa hat on the first letter, tipped now and then */
+.credit svg { position: absolute; left: -3px; top: -10px; width: 22px; transform: rotate(-16deg); transform-origin: 40% 90%; animation: tip 5s ease-in-out infinite; }
 footer::before { content: ""; position: absolute; z-index: -1; inset: 0 -50vw; background: #fff; }
 
 /* The letter in flight */
@@ -302,6 +307,7 @@ footer::before { content: ""; position: absolute; z-index: -1; inset: 0 -50vw; b
 @keyframes grab { from { transform: scaleY(0); } }
 @keyframes land { from { transform: translate(170px, -190px) rotate(24deg); } 62% { transform: translate(8px, -16px) rotate(-12deg); } 82% { transform: translateY(3px); } }
 @keyframes appear { to { font-size: 16px; padding: 12px 14px; margin-bottom: 22px; } }
+@keyframes tip { 0%, 76%, 100% { transform: rotate(-16deg); } 82% { transform: translateY(-6px) rotate(6deg); } 88% { transform: rotate(-22deg); } 93% { transform: rotate(-13deg); } }
 @keyframes hop { 40% { transform: translateY(-16px); } }
 @keyframes jump { 35% { transform: translateY(-46px) rotate(-4deg); } 70% { transform: translateY(0) scaleY(.94); } }
 @keyframes tick { from { transform: translateY(-9px) scale(1.14); } }
@@ -395,6 +401,9 @@ footer::before { content: ""; position: absolute; z-index: -1; inset: 0 -50vw; b
   .letter { padding: 9px; }
   .lead { padding-right: 90px; }
   .help { font-size: 14px; }
+  footer { grid-template-columns: minmax(0, 1fr); row-gap: 14px; }
+  footer > :first-child { grid-column: 1; }
+  .credit { grid-row: 2; }
 }
 @media (max-width: 350px) {
   .picks { gap: 12px 6px; }
