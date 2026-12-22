@@ -36,6 +36,7 @@ button { cursor: pointer; }
 .tools { display: flex; gap: 8px; flex: none; }
 .tools button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 44px; padding: 6px 14px; border: 2px solid #ffffff40; border-radius: 99px; background: none; font-weight: 700; font-size: 15px; transition: background var(--quick), transform var(--quick); }
 .tools button:active { transform: scale(.94); }
+.tools button:empty { visibility: hidden; }
 .tools [aria-pressed=true] { background: var(--gold); color: var(--ink); border-color: var(--gold); }
 .tools [aria-pressed=true] .ico { animation: wobble 1s ease-in-out infinite; }
 
@@ -105,7 +106,7 @@ button { cursor: pointer; }
 label, legend { display: block; padding: 0; margin-bottom: 8px; font-weight: 800; font-size: 17px; }
 label small { font-weight: 600; font-size: 15px; color: var(--muted); }
 .label-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.text, input:not([type=radio]):not([type=checkbox]), textarea { width: 100%; min-height: 52px; padding: 11px 14px; border: 2px solid #8797a1; border-radius: 14px; background: #fff; font-size: 17px; transition: border-color var(--quick), box-shadow var(--quick); }
+.text, input:not([type=radio]):not([type=checkbox]), textarea { width: 100%; min-height: 52px; padding: 11px 14px; border: 2px solid #728391; border-radius: 14px; background: #fff; font-size: 17px; transition: border-color var(--quick), box-shadow var(--quick); }
 textarea { display: block; resize: vertical; line-height: 1.55; min-height: 128px; max-height: 420px; field-sizing: content; }
 input:not([type=radio]):not([type=checkbox]):focus, textarea:focus { outline: 0; border-color: var(--pine); box-shadow: 0 0 0 4px #14664a38; }
 /* A sprig of holly appears once a field is filled in */
@@ -119,6 +120,8 @@ input[aria-invalid=true], textarea[aria-invalid=true] { border-color: var(--erro
 .error { color: var(--error); font-weight: 700; font-size: 15px; line-height: 1.4; }
 .error:not(:empty) { margin-top: 7px; animation: shake .4s ease-in-out; }
 .error.big:not(:empty) { margin-top: 16px; padding: 12px 14px; border-radius: 12px; background: #fdeaea; }
+/* The script removes this line as it starts. If it cannot start, the line shows itself after a while. */
+#no-start { font-size: 0; font-weight: 700; line-height: 1.45; color: var(--error); background: #fdeaea; border-radius: 12px; animation: appear .01s 8s forwards; }
 .slow:not(:empty) { margin-top: 18px; padding: 12px 14px; border-radius: 12px; background: #fff3d1; font-size: 16px; line-height: 1.45; }
 .link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 8px; margin: -8px -8px 0 0; border: 0; background: none; color: var(--pine); font-weight: 800; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
 .link:focus-visible, .paper :focus-visible { outline-color: var(--pine); }
@@ -296,6 +299,7 @@ footer::before { content: ""; position: absolute; z-index: -1; inset: 0 -50vw; b
 @keyframes peek { from { transform: translateY(112px); } }
 @keyframes grab { from { transform: scaleY(0); } }
 @keyframes land { from { transform: translate(170px, -190px) rotate(24deg); } 62% { transform: translate(8px, -16px) rotate(-12deg); } 82% { transform: translateY(3px); } }
+@keyframes appear { to { font-size: 16px; padding: 12px 14px; margin-bottom: 22px; } }
 @keyframes hop { 40% { transform: translateY(-16px); } }
 @keyframes jump { 35% { transform: translateY(-46px) rotate(-4deg); } 70% { transform: translateY(0) scaleY(.94); } }
 @keyframes tick { from { transform: translateY(-9px) scale(1.14); } }

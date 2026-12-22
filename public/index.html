@@ -62,7 +62,7 @@
               <div id="stamp"></div>
               <h2>Dear Santa,</h2>
               <p class="lead">This year, here is what I would love.</p>
-              <noscript><p class="error big">This page needs JavaScript. Turn it on in your browser settings, then reload.</p></noscript>
+              <p id="no-start">This page needs an up-to-date browser with JavaScript turned on. Try opening it in another browser.</p>
 
               <div class="row">
                 <div class="field">
@@ -91,7 +91,7 @@
               </fieldset>
 
               <p class="seen" id="seen">Everyone who opens this page can read what you write here.</p>
-              <button class="cta" id="send" type="submit" aria-describedby="seen"><span>Send my wish</span></button>
+              <button class="cta" id="send" type="submit" aria-describedby="seen" disabled><span>Send my wish</span></button>
               <p class="slow" id="slow" role="status"></p>
               <p class="error big" id="form-error" role="alert"></p>
             </form>

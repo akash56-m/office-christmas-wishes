@@ -263,6 +263,7 @@ function hang({ seq, ornament }, fresh) {
 
 // Accents and capitals do not matter when searching: "zoe" finds "Zo\u00eb".
 const fold = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const isOrnament = v => Object.keys(art.ORNAMENT_NAMES).includes(v);
 const many = n => `${n.toLocaleString()} ${n === 1 ? 'wish' : 'wishes'}`;
 const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 const when = iso => {
@@ -314,7 +315,7 @@ function draw() {
 }
 function put(w, fresh) {
   if (wishes.has(w.seq)) return false;
-  if (!Object.hasOwn(art.ORNAMENT_NAMES, w.ornament)) w.ornament = 'bauble';
+  if (!isOrnament(w.ornament)) w.ornament = 'bauble';
   w.who = fold(w.name);
   w.text = fold(`${w.name} ${w.department} ${w.wish}`);
   wishes.set(w.seq, w);
@@ -443,7 +444,7 @@ form.addEventListener('focusout', e => { const n = e.target.name; if (problems[n
 try {
   const d = JSON.parse(sessionStorage.getItem(DRAFT) || 'null');
   for (const f of ['name', 'department', 'wish']) if (typeof d?.[f] === 'string' && !form.elements[f].value) form.elements[f].value = d[f];
-  if (Object.hasOwn(art.ORNAMENT_NAMES, d?.ornament)) document.getElementById(`ornament-${d.ornament}`).checked = true;
+  if (isOrnament(d?.ornament)) document.getElementById(`ornament-${d.ornament}`).checked = true;
 } catch { /* no draft, or a damaged one */ }
 measure();
 
@@ -629,3 +630,8 @@ function setMusic(on) {
 $('#music').addEventListener('click', () => setMusic(!musicOn));
 document.addEventListener('visibilitychange', () => { if (audio) { if (document.hidden) audio.suspend(); else audio.resume(); } });
 setMusic(false);
+
+// Everything works now, so people may send. Until here the button is off: a form sent without
+// this script would only reload the page and lose the wish.
+$('#send').disabled = false;
+$('#no-start').remove();
