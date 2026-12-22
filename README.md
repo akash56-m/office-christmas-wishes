@@ -65,6 +65,7 @@ To put a new version online, push it to GitHub, then use Manual Deploy in the Re
 - With `DATABASE_URL` set, wishes are kept in one Postgres table. Without it they go into a text file in `data/`, which is for trying the page on a PC.
 - The sender's browser makes a secret random key for each wish. The key is kept in that browser and stored with the wish, and the server never sends it to anyone.
 - Only that key can remove the wish or undo the removal. So senders can remove their own wishes, from the browser they used, and nobody can remove somebody else's from the page.
+- Each person can remove one wish. Undo gives the chance back. The page has no accounts, so the browser remembers this, not the server.
 - A removed wish leaves the list at once. The server erases it after about an hour, or later if it is asleep by then.
 - A wish that arrives twice with the same key is saved once. If its sender changed the words in between, the newest words are kept.
 - The server checks every wish before saving it. A name or department can have up to 60 characters, a wish 2 to 500.

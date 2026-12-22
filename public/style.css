@@ -190,6 +190,8 @@ input[aria-invalid=true], textarea[aria-invalid=true] { border-color: var(--erro
 .dept { margin-top: 2px; font-size: 15px; line-height: 1.35; color: var(--muted); overflow-wrap: anywhere; }
 .words { margin: 14px 0 12px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
 .foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 46px; border-top: 1px solid #dfeaed; font-size: 15px; line-height: 1.35; color: var(--muted); }
+/* One wish per person can be removed. After that the other buttons go; the one just pressed still says "Removing". */
+.once .remove:not(:disabled) { display: none; }
 .remove { flex: none; min-height: 44px; margin-right: -10px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--error); font-weight: 800; }
 .card.enter .tag { animation: settle 1.5s ease-out; }
 /* Your own card has a button, so it lights up instead of moving: a moving button is hard to tap. */

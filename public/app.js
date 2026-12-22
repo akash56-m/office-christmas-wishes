@@ -238,7 +238,7 @@ $('#santa').addEventListener('click', () => {
 });
 
 /* ---------- Wishes: ornaments on the tree, cards on the string ---------- */
-const MINE = 'my-wishes', PAGE = innerWidth < 640 ? 6 : 12;
+const MINE = 'my-wishes', USED = 'removed-once', PAGE = innerWidth < 640 ? 6 : 12;
 const wishes = new Map(), cards = new Map(), tree = [], hung = document.getElementById('hung');
 const string = $('#cards'), search = $('#search');
 // This browser keeps the key of each wish sent from it. Only that key can remove the wish.
@@ -296,6 +296,11 @@ function card(w) {
   return li;
 }
 
+// Each person can remove one wish. There are no accounts, so this browser remembers it. Undo gives the chance back.
+let usedUp = false;
+const mayRemove = () => { try { return !usedUp && !localStorage.getItem(USED); } catch { return !usedUp; } };
+const noteRemoval = on => { usedUp = on; try { if (on) localStorage.setItem(USED, '1'); else localStorage.removeItem(USED); } catch { /* storage is off */ } };
+
 function draw() {
   const total = wishes.size, typed = search.value.trim(), terms = fold(typed).split(/\s+/).filter(Boolean);
   const has = text => terms.every(t => text.includes(t));
@@ -305,6 +310,7 @@ function draw() {
   const shown = found.slice(0, limit).map(card);
   shown.forEach((el, i) => { if (string.children[i] !== el) string.insertBefore(el, string.children[i] || null); });
   while (string.children.length > shown.length) string.lastElementChild.remove();
+  string.classList.toggle('once', !mayRemove());
 
   $('#plate').textContent = total ? `${many(total)} so far` : 'Be the first to wish';
   $('#found').setAttribute('aria-live', terms.length ? 'polite' : 'off');
@@ -375,19 +381,26 @@ function toast(text, undo) {
   toastTimer = setTimeout(() => { if (box.contains(document.activeElement)) $('#wall').focus({ preventScroll: true }); box.hidden = true; }, undo ? 12000 : 5000);
 }
 async function removeWish(w, button) {
+  // Another tab of this browser may have removed one in the meantime.
+  if (!mayRemove()) { draw(); toast('You can remove a wish only once, and you already have.'); return; }
+  usedUp = true; // so that no second one can go while this one is under way
   button.disabled = true;
   button.textContent = 'Removing';
+  draw();
   try {
     await post('/api/wishes/remove', { key: mine[w.seq] });
+    noteRemoval(true);
     drop(w.seq);
     draw();
-    toast('Your wish was removed.', async () => {
-      put(await post('/api/wishes/remove', { key: mine[w.seq], undo: true }), true);
+    toast('Your wish was removed. You can do this only once.', async () => {
+      const back = await post('/api/wishes/remove', { key: mine[w.seq], undo: true });
+      noteRemoval(false);
+      put(back, true);
       draw();
       if (document.activeElement === document.body) cards.get(w.seq)?.querySelector('.remove')?.focus({ preventScroll: true });
       toast('Your wish is back.');
     });
-  } catch (e) { button.disabled = false; button.textContent = 'Remove'; toast(e.message); }
+  } catch (e) { usedUp = false; button.disabled = false; button.textContent = 'Remove'; draw(); toast(e.message); }
 }
 
 // Live updates. If this network blocks them, ask every 30 seconds instead.
@@ -411,6 +424,7 @@ listen();
 setTimeout(() => { if (!heard) ask(); }, 4000);
 setInterval(() => { if (line.readyState !== 1 && !document.hidden) ask(); }, 30000);
 addEventListener('pageshow', e => { if (e.persisted) listen(); });
+addEventListener('storage', e => { if (e.key === USED) draw(); }); // a wish was removed in another tab
 
 /* ---------- The form ---------- */
 const DRAFT = 'wish-draft', LIMIT = 500;
